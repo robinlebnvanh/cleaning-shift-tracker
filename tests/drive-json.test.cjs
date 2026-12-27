@@ -1,0 +1,25 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.join(__dirname,'..');
+function server(){
+  const props=new Map(),files=new Map();let creates=0,writes=0,failWrite=false,fetches=0;
+  const context=vm.createContext({console:{log(){}},Date,Intl,Map,Set,JSON,
+    PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)||null,setProperty:(k,v)=>props.set(k,v)})},
+    LockService:{getScriptLock:()=>({waitLock(){},tryLock:()=>true,releaseLock(){}})},
+    Utilities:{getUuid:()=>require('node:crypto').randomUUID(),newBlob:(content,type,name)=>({content,type,name})},
+    ScriptApp:{getOAuthToken:()=> 'server-only-oauth-token'},
+    Drive:{Files:{create:(meta,blob)=>{creates++;assert.equal(meta.mimeType,'application/json');const id='file-'+creates;files.set(id,blob.content);return {id};},update:(meta,id,blob)=>{if(failWrite)throw Error('Drive temporarily unavailable');writes++;files.set(id,blob.content);return {id};}}},
+    UrlFetchApp:{fetch:url=>{fetches++;assert.ok(url.startsWith('https://www.googleapis.com/drive/v3/files/'));const id=decodeURIComponent(url.split('/files/')[1].split('?')[0]);return {getResponseCode:()=>files.has(id)?200:404,getContentText:()=>files.get(id)};}},
+    ContentService:{MimeType:{JSON:'application/json'},createTextOutput:text=>({setMimeType:()=>JSON.parse(text)})}
+  });
+  vm.runInContext(fs.readFileSync(path.join(root,'google-drive-json/Code.gs'),'utf8')+'\n'+fs.readFileSync(path.join(root,'google-drive-json/Server.gs'),'utf8')+'\nglobalThis.api={setup,handle:handle_,normalize:Domain.normalize};',context);
+  return {api:context.api,props,files,stats:()=>({creates,writes,fetches}),setFail:v=>{failWrite=v;}};
+}
+function shift(s,id='shift-1'){return s.api.normalize({id,date:'2026-12-27',start:'08:00',end:'11:00',breakMin:0,address:'Brisbane',rate:35,note:''});}
+function call(s,action,other={}){return s.api.handle({token:s.props.get('SYNC_TOKEN'),action,...other});}
+test('setup creates one private JSON file and safely reuses it',()=>{const s=server();s.api.setup();s.api.setup();assert.equal(s.stats().creates,1);assert.equal(s.props.get('SYNC_TOKEN').length,72);const data=JSON.parse([...s.files.values()][0]);assert.equal(data.schema,1);assert.deepEqual(data.records,[]);assert.equal(JSON.stringify(data).includes('SYNC_TOKEN'),false);});
+test('pull reads JSON without changing it; unauthorized calls cannot read it',()=>{const s=server();s.api.setup();const before=s.stats().fetches;assert.equal(s.api.handle({action:'pull',token:'wrong'}).ok,false);assert.equal(s.stats().fetches,before);assert.equal(call(s,'pull').storage,'drive-json');assert.equal(s.stats().writes,0);});
+test('changes from two devices merge into the same JSON file',()=>{const s=server();s.api.setup();const cloudId=s.props.get('CLOUD_ID');let r=call(s,'syncAll',{cloudId,changes:[{id:'shift-1',baseRev:0,record:shift(s)}]});assert.equal(r.ok,true);r=call(s,'syncAll',{cloudId,changes:[{id:'shift-2',baseRev:0,record:shift(s,'shift-2')}]});assert.equal(r.records.length,2);assert.equal(s.stats().creates,1);assert.equal(s.stats().writes,2);assert.equal([...s.files.keys()][0],s.props.get('DATA_FILE_ID'));});
+test('same-shift conflict never overwrites JSON; deletion cannot silently resurrect',()=>{const s=server();s.api.setup();const cloudId=s.props.get('CLOUD_ID'),record=shift(s);call(s,'syncAll',{cloudId,changes:[{id:record.id,baseRev:0,record}]});call(s,'syncAll',{cloudId,changes:[{id:record.id,baseRev:1,record:{id:record.id,deleted:true}}]});const before=[...s.files.values()][0];const r=call(s,'syncAll',{cloudId,changes:[{id:record.id,baseRev:1,record}]});assert.equal(r.conflicts.length,1);assert.equal([...s.files.values()][0],before);assert.equal(r.records[0].deleted,true);});
+test('write failure is reported, with old JSON left intact',()=>{const s=server();s.api.setup();const before=[...s.files.values()][0];s.setFail(true);const r=call(s,'syncAll',{cloudId:s.props.get('CLOUD_ID'),changes:[{id:'shift-1',baseRev:0,record:shift(s)}]});assert.equal(r.ok,false);assert.equal([...s.files.values()][0],before);assert.equal(s.stats().writes,0);});
+test('corrupt or mismatched cloud file fails closed',()=>{const s=server();s.api.setup();s.files.set(s.props.get('DATA_FILE_ID'),JSON.stringify({schema:1,cloudId:'other',records:[]}));assert.equal(call(s,'pull').ok,false);assert.equal(s.stats().writes,0);});
+test('Drive project uses per-file scope and includes matching domain/planner code',()=>{const manifest=JSON.parse(fs.readFileSync(path.join(root,'google-drive-json/appsscript.json')));assert.ok(manifest.oauthScopes.includes('https://www.googleapis.com/auth/drive.file'));assert.ok(!manifest.oauthScopes.includes('https://www.googleapis.com/auth/drive'));const core=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<script id="domain-code">([\s\S]*?)<\/script>/)[1];assert.ok(fs.readFileSync(path.join(root,'google-drive-json/Code.gs'),'utf8').includes(core));});
