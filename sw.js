@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='cleaning-shift-v1';
+const CACHE='cleaning-shift-v2';
 const ROOT=new URL('./',self.location).href;
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS))));

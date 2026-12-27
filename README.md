@@ -2,6 +2,8 @@
 
 Ứng dụng PWA tiếng Việt cho cá nhân làm cleaning tại Brisbane: quản lý ca, giờ thực làm và thu nhập AUD. Không cần build, không dùng thư viện giao diện hoặc tài nguyên bên ngoài.
 
+Đồng bộ đề xuất: **một file JSON riêng trên Google Drive**, tự cập nhật sau khi lưu ca và tự tải khi mở app. Xem [hướng dẫn Google Drive JSON](google-drive-json/README.md). Cần kết nối một lần trên mỗi thiết bị; mã website không chứa dữ liệu ca hay khóa riêng.
+
 ## Chức năng
 
 - Thêm, sửa, xóa ca; ngày, giờ, phút nghỉ, địa chỉ, đơn giá và ghi chú.
@@ -13,7 +15,7 @@
 - Sao lưu/nhập JSON, không xuất khóa đồng bộ. Nhập bản sao lưu gộp theo ID, không tự xóa các ca khác đang có.
 - Ba ca mẫu tại Kelvin Grove, Paddington và Newstead; nhãn mẫu rõ ràng, xóa nhanh; tự bỏ mẫu khi bắt đầu đồng bộ.
 - Lưu cục bộ ngay, mở lại và nhập khi ngoại tuyến sau lần tải thành công đầu tiên.
-- Đồng bộ Google Sheets tùy chọn, kiểm tra revision từng ca, có lựa chọn xử lý xung đột và lưu dấu ca đã xóa để thiết bị cũ không tự khôi phục ca.
+- Đồng bộ Google Drive JSON tùy chọn, tự động khi lưu/mở app, kiểm tra revision từng ca và giữ dấu xóa. Endpoint Google Sheets cũ vẫn tương thích.
 - Chặn ghi đè từ biểu mẫu cũ khi một tab khác vừa sửa dữ liệu.
 
 ## Chạy trên máy tính
@@ -46,7 +48,7 @@ Mở URL HTTPS bằng **Safari → Share → Add to Home Screen → Add**. Vào 
 
 Safari và ứng dụng Home Screen có thể có vùng lưu trữ riêng. Hãy sao lưu JSON trước khi đổi nơi sử dụng, hoặc cấu hình cùng một Sheet ở cả hai nơi. Trình duyệt có thể xóa dữ liệu khi người dùng xóa website data, dùng chế độ riêng tư hoặc hệ thống thu hồi dung lượng; nên sao lưu định kỳ.
 
-## Kết nối Google Sheets cá nhân
+## Tùy chọn cũ: kết nối Google Sheets cá nhân
 
 Ứng dụng chạy hoàn toàn cục bộ nếu chưa kết nối. Để đồng bộ hai thiết bị, cần làm một lần trong tài khoản Google của bạn:
 
@@ -67,7 +69,7 @@ Khóa GET nằm trong query string của yêu cầu Google (không phải URL tr
 
 ## Cách đồng bộ và xử lý xung đột
 
-- Dữ liệu được lưu ngay trên máy. Đồng bộ diễn ra khi bạn bấm nút; chưa có đồng bộ nền tự động.
+- Dữ liệu được lưu ngay trên máy. Sau khi cấu hình, tự đồng bộ khi lưu/sửa/xóa ca, mở/quay lại app, có mạng trở lại và khoảng mỗi phút khi app đang mở. Có thể tắt tự động trong Cài đặt. App đã đóng hoàn toàn không chạy nền; lần mở sau sẽ gửi các ca còn chờ.
 - Mỗi thay đổi giữ revision từ lần đồng bộ trước. Server dùng script lock và kiểm tra cả lô trước khi ghi.
 - Nếu cùng ca đã được sửa ở nơi khác, toàn bộ lô chưa ghi. Bạn chọn **Giữ phiên bản trên Sheets** hoặc **Giữ phiên bản trên máy** từng ca, rồi đồng bộ lại.
 - Xóa ca đã đồng bộ giữ `deleted: true` và revision. Ca chưa từng lên đám mây có thể xóa hẳn ở local.
@@ -95,7 +97,8 @@ index.html                 Giao diện, CSS và logic ứng dụng
 sw.js                      Cache ứng dụng để mở ngoại tuyến
 manifest.webmanifest       Metadata PWA
 icons/                     Icon PNG và Apple touch icon
-google-apps-script/        Server tùy chọn cho Sheet của bạn
+google-drive-json/        Server đề xuất: một file JSON riêng trên Drive
+google-apps-script/        Server Google Sheets cũ, vẫn tương thích
 tests/                     Kiểm tra logic và trình duyệt
 .github/workflows/pages.yml  Kiểm tra và triển khai Pages
 ```

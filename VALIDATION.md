@@ -18,3 +18,9 @@ Chưa được xác minh đầu cuối:
 - GitHub remote, GitHub Actions và địa chỉ Pages hoạt động: chưa có tài khoản GitHub kết nối ở thời điểm đóng gói.
 
 Ứng dụng đã hoàn thiện để triển khai. Các mục cần tài khoản hoặc thiết bị thật ở trên không được coi là đã kiểm tra thành công.
+
+## Cập nhật đồng bộ Google Drive JSON
+
+- 20 kiểm tra logic/server thành công: một file JSON giữ ID, setup chạy lại an toàn, khóa sai không đọc file, gộp hai thiết bị, xung đột không ghi, dấu xóa, lỗi Drive không xác nhận thành công, file hỏng không bị ghi đè, quyền drive.file.
+- Chromium thành công: tự đồng bộ sau lưu, thiết bị thứ hai tải dữ liệu, hàng đợi ngoại tuyến và kết nối lại, nhận ca bị xóa ở thiết bị khác, lỗi mạng giữ ca trên máy rồi phục hồi. Kiểm tra khóa chỉ gửi POST body.
+- Các kiểm tra trên dùng transport/Drive giả lập kết hợp logic ứng dụng thật. Cấp quyền Google, triển khai và xác nhận hai thiết bị thật vẫn là bước thiết lập riêng; chưa đánh dấu đã hoàn tất.
